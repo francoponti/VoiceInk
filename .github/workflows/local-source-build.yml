@@ -1,0 +1,45 @@
+name: Build VoiceInk from source
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - local-source-build-ci
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 120
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Select Xcode 26.4.1
+        run: |
+          sudo xcode-select -s /Applications/Xcode_26.4.1.app/Contents/Developer
+          xcodebuild -version
+          swift --version
+          if ! xcrun -sdk macosx metal --version; then
+            xcodebuild -downloadComponent MetalToolchain
+          fi
+
+      - name: Build VoiceInk locally (ad-hoc signed, LOCAL_BUILD)
+        run: make local LOCAL_CODESIGN_IDENTITY=-
+
+      - name: Package built app
+        run: |
+          test -d "$HOME/Downloads/VoiceInk.app"
+          ditto -c -k --sequesterRsrc --keepParent "$HOME/Downloads/VoiceInk.app" "$RUNNER_TEMP/VoiceInk.app.zip"
+          ls -lh "$RUNNER_TEMP/VoiceInk.app.zip"
+          codesign -dv --verbose=2 "$HOME/Downloads/VoiceInk.app" 2>&1 | head -20 || true
+
+      - name: Upload VoiceInk.app artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: VoiceInk-source-build
+          path: ${{ runner.temp }}/VoiceInk.app.zip
+          if-no-files-found: error
+          retention-days: 14
