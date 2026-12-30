@@ -12,7 +12,7 @@ permissions:
 jobs:
   build:
     runs-on: macos-26-intel
-    timeout-minutes: 120
+    timeout-minutes: 180
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -28,8 +28,9 @@ jobs:
 
       - name: Build VoiceInk locally (ad-hoc signed, LOCAL_BUILD)
         run: |
-          # CohereMetal kernels are Metal 4; skip build-time Metal compile (handled at runtime)
-          # and build the default universal macOS architecture so host macro plugins work.
+          # CohereMetal kernels are Metal 4; skip build-time Metal compile (handled at runtime).
+          # Makefile sets ARCHS='arm64 x86_64' for a universal app; the host macro plugin still
+          # builds its valid x86_64 slice on the Intel runner.
           make local LOCAL_CODESIGN_IDENTITY=-
 
       - name: Package built app

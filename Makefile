@@ -84,6 +84,7 @@ local: check setup
 		-skipPackagePluginValidation \
 		-skipMacroValidation \
 		EXCLUDED_SOURCE_FILE_NAMES='Kernels.metal Alignment.metal Compact.metal' \
+		ARCHS='arm64 x86_64' ONLY_ACTIVE_ARCH=NO \
 		build
 	@APP_PATH="$(LOCAL_DERIVED_DATA)/Build/Products/Release/VoiceInk.app" && \
 	if [ -d "$$APP_PATH" ]; then \
