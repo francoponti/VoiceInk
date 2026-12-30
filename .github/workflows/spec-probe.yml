@@ -10,13 +10,34 @@ permissions:
 jobs:
   probe:
     runs-on: macos-26-intel
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
-      - name: Find Xcode metal specs
+      - name: Test excluding metal from source compilation while keeping resource copy
         run: |
-          echo '--- metal-related files ---'
-          find /Applications/Xcode_26.6.app -iname '*metal*' 2>/dev/null | head -60
-          echo '--- xcspec files ---'
-          find /Applications/Xcode_26.6.app -name '*.xcspec' 2>/dev/null | head -40
-          echo '--- grep metal compiler flags in xcspecs ---'
-          find /Applications/Xcode_26.6.app -name '*.xcspec' -print0 2>/dev/null | xargs -0 grep -li 'metal' 2>/dev/null | while read f; do echo "FILE: $f"; plutil -convert xml1 -o - "$f" 2>/dev/null | grep -iE 'metal|language|std|compiler|flag|-std' | head -100; done
+          sudo xcode-select -s /Applications/Xcode_26.6.app/Contents/Developer
+          rm -rf /tmp/probe && mkdir -p /tmp/probe/Sources/P
+          cat > /tmp/probe/Package.swift <<'SWIFT'
+          // swift-tools-version: 6.0
+          import PackageDescription
+          let package = Package(
+              name: "P",
+              platforms: [.macOS("15.0")],
+              products: [.library(name: "P", targets: ["P"])],
+              targets: [
+                  .target(name: "P", resources: [.copy("test.metal")])
+              ]
+          )
+          SWIFT
+          echo 'public let x = 1' > /tmp/probe/Sources/P/foo.swift
+          cat > /tmp/probe/Sources/P/test.metal <<'METAL'
+          #include <metal_stdlib>
+          using namespace metal;
+          kernel void k(device float *a [[buffer(0)]]) { a[0] = 1; }
+          METAL
+          cd /tmp/probe
+          set -o pipefail
+          xcodebuild -scheme P -destination 'platform=macOS' -derivedDataPath /tmp/probe/dd EXCLUDED_SOURCE_FILE_NAMES='*.metal' ARCHS=arm64 ONLY_ACTIVE_ARCH=NO build 2>&1 | tail -80
+          echo '--- products ---'
+          find /tmp/probe/dd/Build/Products -maxdepth 6 \( -name '*.metal' -o -name '*.bundle' -o -name '*.metallib' \) -print
+          echo '--- did CompileMetalFile run? ---'
+          xcodebuild -scheme P -destination 'platform=macOS' -derivedDataPath /tmp/probe/dd EXCLUDED_SOURCE_FILE_NAMES='*.metal' ARCHS=arm64 ONLY_ACTIVE_ARCH=NO build 2>&1 | grep -E 'CompileMetalFile|CpResource|Copy.*metal' | head -20 || true
