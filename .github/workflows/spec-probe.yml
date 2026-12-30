@@ -1,0 +1,23 @@
+name: Spec probe
+on:
+  push:
+    paths:
+      - .github/workflows/spec-probe.yml
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: macos-26-intel
+    timeout-minutes: 10
+    steps:
+      - name: Inspect Xcode metal specs
+        run: |
+          SPEC="/Applications/Xcode_26.6.app/Contents/PlugIns/XCBSpecifications.ideplugin/Contents/Resources"
+          ls "$SPEC" | head -30
+          grep -Rli "metal" "$SPEC" | head -20
+          echo '--- metal compiler flags occurrences ---'
+          grep -RhoE '[A-Z0-9_]*METAL[A-Z0-9_]*|[A-Z0-9_]*COMPILER_FLAGS[A-Z0-9_]*|[A-Z0-9_]*MTL[A-Z0-9_]*' "$SPEC" | sort -u | head -80
+          echo '--- metal xcspec content ---'
+          for f in $(grep -Rli "metal" "$SPEC" | head -5); do echo "FILE: $f"; plutil -convert xml1 -o - "$f" 2>/dev/null | grep -iE 'metal|std=|language|compiler|flag' | head -80; done
