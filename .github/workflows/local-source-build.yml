@@ -39,7 +39,11 @@ jobs:
           BUNDLE=$(find "$APP" -type d -name 'cohere-metal_CohereMetal.bundle' | head -1)
           if [ -z "$BUNDLE" ]; then
             BUNDLE="$APP/Contents/Resources/cohere-metal_CohereMetal.bundle"
-            mkdir -p "$BUNDLE/Contents/Resources"
+          fi
+          # The bundle exists but has no Contents/Resources dir because Xcode skipped the
+          # excluded .metal files; create it before restoring them.
+          mkdir -p "$BUNDLE/Contents/Resources"
+          if [ ! -f "$BUNDLE/Contents/Info.plist" ]; then
             cat > "$BUNDLE/Contents/Info.plist" <<'PLIST'
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
