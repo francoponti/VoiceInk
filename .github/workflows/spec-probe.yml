@@ -12,12 +12,11 @@ jobs:
     runs-on: macos-26-intel
     timeout-minutes: 10
     steps:
-      - name: Inspect Xcode metal specs
+      - name: Find Xcode metal specs
         run: |
-          SPEC="/Applications/Xcode_26.6.app/Contents/PlugIns/XCBSpecifications.ideplugin/Contents/Resources"
-          ls "$SPEC" | head -30
-          grep -Rli "metal" "$SPEC" | head -20
-          echo '--- metal compiler flags occurrences ---'
-          grep -RhoE '[A-Z0-9_]*METAL[A-Z0-9_]*|[A-Z0-9_]*COMPILER_FLAGS[A-Z0-9_]*|[A-Z0-9_]*MTL[A-Z0-9_]*' "$SPEC" | sort -u | head -80
-          echo '--- metal xcspec content ---'
-          for f in $(grep -Rli "metal" "$SPEC" | head -5); do echo "FILE: $f"; plutil -convert xml1 -o - "$f" 2>/dev/null | grep -iE 'metal|std=|language|compiler|flag' | head -80; done
+          echo '--- metal-related files ---'
+          find /Applications/Xcode_26.6.app -iname '*metal*' 2>/dev/null | head -60
+          echo '--- xcspec files ---'
+          find /Applications/Xcode_26.6.app -name '*.xcspec' 2>/dev/null | head -40
+          echo '--- grep metal compiler flags in xcspecs ---'
+          find /Applications/Xcode_26.6.app -name '*.xcspec' -print0 2>/dev/null | xargs -0 grep -li 'metal' 2>/dev/null | while read f; do echo "FILE: $f"; plutil -convert xml1 -o - "$f" 2>/dev/null | grep -iE 'metal|language|std|compiler|flag|-std' | head -100; done
