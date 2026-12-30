@@ -28,13 +28,15 @@ jobs:
 
       - name: Build VoiceInk locally (ad-hoc signed, LOCAL_BUILD)
         run: |
-          # CohereMetal kernels use Metal 4 features gated on the Metal language version.
+          # CohereMetal compiles its .metal kernels at runtime with Metal 4 options (macOS 26).
+          # Skip Xcode's build-time Metal compile, which defaults to an older language version;
+          # the packaging step restores the raw .metal resources into the SwiftPM bundle.
           python3 - <<'PY2'
           from pathlib import Path
           p = Path("Makefile")
           s = p.read_text()
           needle = "\t\t-skipMacroValidation \\\n\t\tbuild"
-          replacement = "\t\t-skipMacroValidation \\\n\t\tMTL_COMPILER_FLAGS='-std=metal4.0' \\\n\t\tARCHS=arm64 ONLY_ACTIVE_ARCH=NO \\\n\t\tbuild"
+          replacement = "\t\t-skipMacroValidation \\\n\t\tEXCLUDED_SOURCE_FILE_NAMES='*.metal' \\\n\t\tARCHS=arm64 ONLY_ACTIVE_ARCH=NO \\\n\t\tbuild"
           if needle not in s:
               raise SystemExit("Makefile pattern not found")
           p.write_text(s.replace(needle, replacement, 1))
@@ -43,12 +45,27 @@ jobs:
 
       - name: Package built app
         run: |
-          test -d "$HOME/Downloads/VoiceInk.app"
-          file "$HOME/Downloads/VoiceInk.app/Contents/MacOS/VoiceInk"
-          lipo -info "$HOME/Downloads/VoiceInk.app/Contents/MacOS/VoiceInk"
-          ditto -c -k --sequesterRsrc --keepParent "$HOME/Downloads/VoiceInk.app" "$RUNNER_TEMP/VoiceInk.app.zip"
+          APP="$HOME/Downloads/VoiceInk.app"
+          test -d "$APP"
+          BUNDLE=$(find "$APP" -type d -name 'cohere-metal_CohereMetal.bundle' | head -1)
+          if [ -z "$BUNDLE" ]; then
+            BUNDLE="$APP/Contents/Resources/cohere-metal_CohereMetal.bundle"
+            mkdir -p "$BUNDLE/Contents/Resources"
+          fi
+          cp .local-build/SourcePackages/checkouts/cohere-metal/Sources/CohereMetal/Kernels.metal "$BUNDLE/Contents/Resources/"
+          cp .local-build/SourcePackages/checkouts/cohere-metal/Sources/CohereMetal/Alignment.metal "$BUNDLE/Contents/Resources/"
+          cp .local-build/SourcePackages/checkouts/cohere-metal/Sources/CohereMetal/Compact.metal "$BUNDLE/Contents/Resources/"
+          ls -la "$BUNDLE/Contents/Resources/"*.metal
+          test -f "$BUNDLE/Contents/Resources/Kernels.metal"
+          test -f "$BUNDLE/Contents/Resources/Alignment.metal"
+          test -f "$BUNDLE/Contents/Resources/Compact.metal"
+          codesign --force --deep --sign - "$APP"
+          codesign --verify --deep --strict "$APP"
+          file "$APP/Contents/MacOS/VoiceInk"
+          lipo -info "$APP/Contents/MacOS/VoiceInk"
+          ditto -c -k --sequesterRsrc --keepParent "$APP" "$RUNNER_TEMP/VoiceInk.app.zip"
           ls -lh "$RUNNER_TEMP/VoiceInk.app.zip"
-          codesign -dv --verbose=2 "$HOME/Downloads/VoiceInk.app" 2>&1 | head -20 || true
+          codesign -dv --verbose=2 "$APP" 2>&1 | head -20 || true
 
       - name: Upload VoiceInk.app artifact
         uses: actions/upload-artifact@v4
