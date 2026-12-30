@@ -11,15 +11,15 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: macos-26-intel
     timeout-minutes: 120
     steps:
       - name: Check out source
         uses: actions/checkout@v4
 
-      - name: Select Xcode 26.3
+      - name: Select Xcode 26.6
         run: |
-          sudo xcode-select -s /Applications/Xcode_26.3.app/Contents/Developer
+          sudo xcode-select -s /Applications/Xcode_26.6.app/Contents/Developer
           xcodebuild -version
           swift --version
           if ! xcrun -sdk macosx metal --version; then
@@ -34,7 +34,7 @@ jobs:
           p = Path("Makefile")
           s = p.read_text()
           needle = "\t\t-skipMacroValidation \\\n\t\tbuild"
-          replacement = "\t\t-skipMacroValidation \\\n\t\tMTL_COMPILER_FLAGS='-std=metal4.0' \\\n\t\tbuild"
+          replacement = "\t\t-skipMacroValidation \\\n\t\tMTL_COMPILER_FLAGS='-std=metal4.0' \\\n\t\tARCHS=arm64 ONLY_ACTIVE_ARCH=NO \\\n\t\tbuild"
           if needle not in s:
               raise SystemExit("Makefile pattern not found")
           p.write_text(s.replace(needle, replacement, 1))
@@ -44,6 +44,8 @@ jobs:
       - name: Package built app
         run: |
           test -d "$HOME/Downloads/VoiceInk.app"
+          file "$HOME/Downloads/VoiceInk.app/Contents/MacOS/VoiceInk"
+          lipo -info "$HOME/Downloads/VoiceInk.app/Contents/MacOS/VoiceInk"
           ditto -c -k --sequesterRsrc --keepParent "$HOME/Downloads/VoiceInk.app" "$RUNNER_TEMP/VoiceInk.app.zip"
           ls -lh "$RUNNER_TEMP/VoiceInk.app.zip"
           codesign -dv --verbose=2 "$HOME/Downloads/VoiceInk.app" 2>&1 | head -20 || true
