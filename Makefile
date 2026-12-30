@@ -83,8 +83,7 @@ local: check setup
 		SWIFT_ACTIVE_COMPILATION_CONDITIONS='$$(inherited) LOCAL_BUILD' \
 		-skipPackagePluginValidation \
 		-skipMacroValidation \
-		MTL_COMPILER_FLAGS='-std=metal4.0' \
-		ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
+		EXCLUDED_SOURCE_FILE_NAMES='Kernels.metal Alignment.metal Compact.metal' \
 		build
 	@APP_PATH="$(LOCAL_DERIVED_DATA)/Build/Products/Release/VoiceInk.app" && \
 	if [ -d "$$APP_PATH" ]; then \

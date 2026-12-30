@@ -28,7 +28,8 @@ jobs:
 
       - name: Build VoiceInk locally (ad-hoc signed, LOCAL_BUILD)
         run: |
-          # Makefile passes MTL_COMPILER_FLAGS='-std=metal4.0' and ARCHS=arm64 for the local target.
+          # CohereMetal kernels are Metal 4; skip build-time Metal compile (handled at runtime)
+          # and build the default universal macOS architecture so host macro plugins work.
           make local LOCAL_CODESIGN_IDENTITY=-
 
       - name: Package built app
@@ -39,6 +40,15 @@ jobs:
           if [ -z "$BUNDLE" ]; then
             BUNDLE="$APP/Contents/Resources/cohere-metal_CohereMetal.bundle"
             mkdir -p "$BUNDLE/Contents/Resources"
+            cat > "$BUNDLE/Contents/Info.plist" <<'PLIST'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+          <key>CFBundleIdentifier</key><string>org.swiftpm.cohere-metal_CohereMetal</string>
+          <key>CFBundleName</key><string>cohere-metal_CohereMetal</string>
+          <key>CFBundlePackageType</key><string>BNDL</string>
+          </dict></plist>
+          PLIST
           fi
           # Xcode compiles .metal resources into default.metallib but CohereMetal loads raw
           # .metal sources at runtime (Metal 4), so restore them into the resource bundle.
