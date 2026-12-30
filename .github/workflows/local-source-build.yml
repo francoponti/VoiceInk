@@ -27,7 +27,19 @@ jobs:
           fi
 
       - name: Build VoiceInk locally (ad-hoc signed, LOCAL_BUILD)
-        run: make local LOCAL_CODESIGN_IDENTITY=-
+        run: |
+          # CohereMetal kernels use Metal 4 features gated on the Metal language version.
+          python3 - <<'PY2'
+          from pathlib import Path
+          p = Path("Makefile")
+          s = p.read_text()
+          needle = "\t\t-skipMacroValidation \\\n\t\tbuild"
+          replacement = "\t\t-skipMacroValidation \\\n\t\tMTL_COMPILER_FLAGS='-std=metal4.0' \\\n\t\tbuild"
+          if needle not in s:
+              raise SystemExit("Makefile pattern not found")
+          p.write_text(s.replace(needle, replacement, 1))
+          PY2
+          make local LOCAL_CODESIGN_IDENTITY=-
 
       - name: Package built app
         run: |
